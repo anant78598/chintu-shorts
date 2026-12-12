@@ -1,0 +1,45 @@
+name: 2. Publish Approved Short (Make Public)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type YES to make the pending Short PUBLIC'
+        required: true
+        default: 'YES'
+
+jobs:
+  make-video-public:
+    if: github.event.inputs.confirm == 'YES' || github.event.inputs.confirm == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update YouTube Video to PUBLIC & Log
+        uses: anthropics/claude-code-action@v1
+        env:
+          ANTHROPIC_BASE_URL: https://openrouter.ai/api
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_API_KEY: ""
+          ANTHROPIC_MODEL: openrouter/free
+          ZAPIER_MCP_URL: ${{ secrets.ZAPIER_MCP_URL }}
+          NTFY_TOPIC: anant-chintu-shorts-99
+        with:
+          anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
+          claude_args: '--allowedTools "Bash,Read,Write,Edit,mcp__*"'
+          prompt: |
+            Read `pending_publish.json` in the repository root.
+            1. Using Zapier ($ZAPIER_MCP_URL), update the YouTube video (`video_id` from `pending_publish.json`) visibility from PRIVATE to PUBLIC while preserving all SEO title, description, tags, and thumbnail.
+            2. Append a new line to `_published.md` in the repo root with: Date | Topic | Title | YouTube URL.
+            3. Delete `pending_publish.json` so it cannot be re-published.
+            4. Send a confirmation push alert via `curl -H "Title: Short is LIVE!" -d "Published: <title> -> <youtube_url>" https://ntfy.sh/anant-chintu-shorts-99`
+
+      - name: Commit Published Log to Repo
+        run: |
+          git config user.name "Chintu Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Published Short & updated _published.md" || true
+          git push || true
+          
