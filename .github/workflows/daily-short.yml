@@ -1,0 +1,66 @@
+name: 1. Daily Chintu Short (Create & Private Upload)
+on:
+  schedule:
+    - cron: '30 3 * * *' # Roz subah 9:00 AM IST par chalega
+  workflow_dispatch: # Manual test ke liye
+
+jobs:
+  create-and-upload-private:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract Skill Zip & Setup Folders
+        run: |
+          mkdir -p ~/.claude/skills/faceless-shorts ~/faceless-shorts
+          unzip -o faceless-shorts-skill.zip -d ~/.claude/skills/faceless-shorts/
+          cp -r ~/.claude/skills/faceless-shorts/* ~/faceless-shorts/ || true
+          touch _published.md
+
+      - name: Generate 2D Short & High-SEO Metadata
+        uses: anthropics/claude-code-action@v1
+        env:
+          ANTHROPIC_BASE_URL: https://openrouter.ai/api
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_API_KEY: ""
+          ANTHROPIC_MODEL: openrouter/free
+          ZAPIER_MCP_URL: ${{ secrets.ZAPIER_MCP_URL }}
+          NTFY_TOPIC: anant-chintu-shorts-99
+        with:
+          anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
+          claude_args: '--allowedTools "Bash,Read,Write,Edit,WebSearch,WebFetch,mcp__*"'
+          prompt: |
+            Daily automated YouTube Short using the faceless-shorts skill located in ~/.claude/skills/faceless-shorts/.
+
+            1. Trending Topic: Search the web for today's top viral/trending curiosity topics in science, space, the human body, history, survival, or "what if" questions. Pick the one topic with the strongest viral hook for a 30-40 second Short. Check _published.md in the repo root and avoid repeating any topic already listed there.
+
+            2. Style: Use the custom 2D style built for this channel (mascot character "Chintu" — small cartoon guy, big expressive head, exact same design every time, never redesign him). If this style is missing, stop immediately and alert via ntfy.
+
+            3. Script: ~100 words, Hinglish, voice styled like a ~20-year-old, trending Instagram Reels/Shorts pacing. Start with a scroll-stopping hook question, deliver a mind-blowing twist, and write the last line so it loops seamlessly back to the start. Verify every fact against a reliable source and save sources in script.json. Use small multi-word, word-synced captions with color animation.
+
+            4. Build & QA: Follow the skill's defaults (AI voice, built-in music). Generate voiceover, word timings, and 2D shots. Run full QA (contact sheet and every frame) and fix any visual or audio glitch before final render. Do not skip QA.
+
+            5. High-CTR Viral SEO:
+               - Title: High-curiosity hook + trending keywords, under 60 characters, ending in #shorts
+               - Description: 2 catchy hook lines + trending search terms + 5 viral hashtags (#shorts #facts #viral #hindifacts #ytshorts)
+               - Tags: 12-15 high-search-volume trending tags tailored to the topic and Indian Shorts audience
+               - Thumbnail: Auto-select the sharpest, most expressive Chintu frame for maximum CTR.
+
+            6. Upload as PRIVATE: Upload the final video via Zapier ($ZAPIER_MCP_URL) to YouTube with all SEO metadata (title, description, tags, category, thumbnail) and set visibility strictly to PRIVATE.
+
+            7. Save Pending State: Create `pending_publish.json` in the repo root with fields: `video_id`, `youtube_url`, `topic`, `title`, `description`, `hashtags`, `tags`, and `date`.
+
+            8. Send Phone Confirmation Alert: Send a push notification via `curl -H "Title: Chintu Short Ready for Approval!" -d "Title: <title> | Link: <youtube_url> | Open GitHub Actions -> '2. Publish Approved Short' and run with YES to make it PUBLIC." https://ntfy.sh/anant-chintu-shorts-99`
+
+            9. Error Handling: If any step fails, send an ntfy alert to `https://ntfy.sh/anant-chintu-shorts-99` stating which step failed and why — do not upload a half-finished video.
+
+      - name: Save Pending Video Data to Cloud
+        run: |
+          git config user.name "Chintu Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add pending_publish.json _published.md || true
+          git commit -m "Save pending private Short for approval" || true
+          git push || true
+          
